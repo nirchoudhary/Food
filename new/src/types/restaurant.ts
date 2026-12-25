@@ -36,6 +36,8 @@ export interface MenuItem {
   price: number;
   originalPrice?: number;
   image: string;
+  /** Optional dedicated per-dish cinematic video path (e.g. /videos/dish-kimbab.mp4) */
+  video?: string;
   categories: CategoryId[];
   mostOrdered?: boolean;
   hasSpiceOption?: boolean;

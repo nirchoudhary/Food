@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion } from "framer-motion";
-import { Cube, Fire, Plus } from "@phosphor-icons/react";
+import { Fire, Play, Plus } from "@phosphor-icons/react";
 import Image from "next/image";
 import { formatCurrency } from "@/lib/format";
 import type { MenuItem } from "@/types/restaurant";
@@ -29,7 +29,7 @@ export function DishCard({
       layout
       role="button"
       tabIndex={0}
-      aria-label={`View ${item.name} in 3D`}
+      aria-label={`View ${item.name} details and video`}
       onClick={() => onInspect(item)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -71,8 +71,8 @@ export function DishCard({
           </span>
         )}
         <span className="pointer-events-none absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-[#d2ad68]/40 bg-black/55 px-2.5 py-1 text-[10px] font-medium text-[#ebd094] opacity-0 backdrop-blur-md transition-opacity duration-300 group-hover:opacity-100">
-          <Cube weight="duotone" className="h-3 w-3" />
-          3D View
+          <Play weight="fill" className="h-2.5 w-2.5" />
+          Watch
         </span>
       </div>
 

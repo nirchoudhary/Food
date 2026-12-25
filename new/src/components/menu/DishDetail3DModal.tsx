@@ -1,28 +1,24 @@
 "use client";
 
-import {
-  AnimatePresence,
-  motion,
-  useMotionValue,
-  useReducedMotion,
-  useSpring,
-  useTransform,
-} from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Bag,
   Clock,
-  Cube,
   Fire,
   ForkKnife,
   Lightning,
   Minus,
+  Pause,
+  Play,
   Plus,
+  SpeakerHigh,
+  SpeakerSlash,
   Star,
   WarningCircle,
   X,
 } from "@phosphor-icons/react";
 import Image from "next/image";
-import { useEffect, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatCurrency } from "@/lib/format";
 import type { MenuItem, SpiceLevel } from "@/types/restaurant";
 
@@ -40,7 +36,16 @@ interface DishDetail3DModalProps {
 const SPICE_LEVELS: SpiceLevel[] = ["No Spice", "Mild Spicy", "Signature Heat"];
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
-function DishDetail3DContent({
+/**
+ * Uses the dish's dedicated original video when set via `item.video`,
+ * otherwise falls back to the best matching uploaded video in public/videos/.
+ */
+function resolveDishVideo(item: MenuItem): { src: string; isDedicated: boolean } {
+  if (item.video) return { src: item.video, isDedicated: true };
+  return { src: "/videos/dish-preview.mp4", isDedicated: true };
+}
+
+function DishDetailVideoContent({
   item,
   onClose,
   onAddToOrder,
@@ -55,28 +60,18 @@ function DishDetail3DContent({
   ) => void;
 }) {
   const prefersReducedMotion = useReducedMotion();
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [spiceLevel, setSpiceLevel] = useState<SpiceLevel>(
     item.hasSpiceOption ? "Mild Spicy" : "No Spice"
   );
   const [notes, setNotes] = useState("");
-  const [spinCount, setSpinCount] = useState(0);
+  const [videoReady, setVideoReady] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(!prefersReducedMotion);
+  const [isMuted, setIsMuted] = useState(true);
 
-  // Interactive 3D tilt tracking inside the hero stage
-  const mx = useMotionValue(0);
-  const my = useMotionValue(0);
-  const sx = useSpring(mx, { stiffness: 180, damping: 22 });
-  const sy = useSpring(my, { stiffness: 180, damping: 22 });
-
-  const rotateY = useTransform(sx, [-0.5, 0.5], [-18, 18]);
-  const rotateX = useTransform(sy, [-0.5, 0.5], [15, -15]);
-  const sheenX = useTransform(sx, [-0.5, 0.5], ["10%", "90%"]);
-  const sheenY = useTransform(sy, [-0.5, 0.5], ["10%", "90%"]);
-  const sheenBackground = useTransform(
-    [sheenX, sheenY],
-    ([x, y]) =>
-      `radial-gradient(circle at ${x} ${y}, rgba(255,235,180,0.34) 0%, rgba(255,255,255,0.06) 36%, transparent 65%)`
-  );
+  const videoInfo = resolveDishVideo(item);
+  const totalPrice = item.price * quantity;
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -86,218 +81,141 @@ function DishDetail3DContent({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
-  const handleStageMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (prefersReducedMotion || e.pointerType !== "mouse") return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    mx.set((e.clientX - rect.left) / rect.width - 0.5);
-    my.set((e.clientY - rect.top) / rect.height - 0.5);
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || prefersReducedMotion) return;
+    video.play().catch(() => {
+      setIsPlaying(false);
+    });
+  }, [prefersReducedMotion]);
+
+  const togglePlay = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.paused) {
+      video.play().catch(() => {});
+      setIsPlaying(true);
+    } else {
+      video.pause();
+      setIsPlaying(false);
+    }
   };
 
-  const handleStageLeave = () => {
-    mx.set(0);
-    my.set(0);
+  const toggleMute = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    const next = !isMuted;
+    video.muted = next;
+    setIsMuted(next);
   };
-
-  const totalPrice = item.price * quantity;
 
   return (
     <motion.div
       role="dialog"
       aria-modal="true"
       aria-label={`${item.name} details`}
-      initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.92, y: 24 }}
+      initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.94, y: 20 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: 16 }}
-      transition={{ duration: 0.36, ease: EASE_OUT }}
+      exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 14 }}
+      transition={{ duration: 0.32, ease: EASE_OUT }}
       onClick={(e) => e.stopPropagation()}
-      className="relative flex max-h-[92vh] w-full max-w-[920px] flex-col overflow-hidden rounded-[28px] border border-[var(--border-strong)] bg-[var(--surface-modal)] text-[var(--text-primary)] shadow-[0_32px_90px_-12px_rgba(0,0,0,0.72)]"
+      className="relative flex max-h-[92vh] w-full max-w-[900px] flex-col overflow-hidden rounded-[26px] border border-[var(--border-strong)] bg-[var(--surface-modal)] text-[var(--text-primary)] shadow-[0_32px_90px_-12px_rgba(0,0,0,0.72)]"
     >
-      {/* Scrollable interior so mobile viewports stay comfortable */}
+      {/* Scrollable interior */}
       <div className="flex-1 overflow-y-auto">
         {/* =======================================================
-            3D Floating Hero Stage (inspired by layered poster card)
+            Full-Frame Original Video Hero
             ======================================================= */}
-        <div
-          onPointerMove={handleStageMove}
-          onPointerLeave={handleStageLeave}
-          className="relative flex min-h-[300px] flex-col items-center justify-center overflow-hidden px-6 pb-8 pt-14 sm:min-h-[360px] sm:px-10"
-          style={{
-            background:
-              "radial-gradient(ellipse 75% 80% at 50% 45%, rgba(147,34,50,0.88) 0%, rgba(88,18,28,0.92) 48%, rgba(28,11,13,0.98) 100%)",
-          }}
-        >
-          {/* Subtle top-left rating + ordered count pill */}
-          <div className="absolute left-5 top-5 z-20 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d2ad68]/45 bg-[#1a0d0f]/75 px-3 py-1 text-[11px] font-semibold text-[#ebd094] backdrop-blur-md">
+        <div className="relative aspect-[16/9] max-h-[420px] w-full overflow-hidden bg-[#090706]">
+          {/* Immediate dish poster underneath while video buffers */}
+          <Image
+            src={item.image}
+            alt={item.name}
+            fill
+            priority
+            sizes="(max-width: 900px) 100vw, 900px"
+            className="object-cover"
+          />
+
+          {/* Original looping video playing full-frame */}
+          <video
+            ref={videoRef}
+            autoPlay={!prefersReducedMotion}
+            loop
+            muted={isMuted}
+            playsInline
+            preload="metadata"
+            onLoadedData={() => setVideoReady(true)}
+            onCanPlay={() => setVideoReady(true)}
+            onPlay={() => setIsPlaying(true)}
+            onPause={() => setIsPlaying(false)}
+            className={`absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-700 ease-out ${
+              videoReady ? "opacity-100" : "opacity-0"
+            }`}
+          >
+            <source src={videoInfo.src} type="video/mp4" />
+          </video>
+
+          {/* Subtle cinematic edge gradients for crisp HUD legibility */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/45"
+          />
+
+          {/* Top-left rating + order count pills */}
+          <div className="absolute left-4 top-4 z-10 flex flex-wrap items-center gap-2 sm:left-5 sm:top-5">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d2ad68]/45 bg-[#120b0c]/75 px-3 py-1 text-[11px] font-semibold text-[#ebd094] backdrop-blur-md">
               <Star weight="fill" className="h-3.5 w-3.5 text-[#ebd094]" />
               {item.specs.rating}
             </span>
-            <span className="rounded-full border border-white/15 bg-black/35 px-3 py-1 text-[11px] font-medium text-[#f6efe5]/90 backdrop-blur-md">
+            <span className="rounded-full border border-white/15 bg-black/45 px-3 py-1 text-[11px] font-medium text-[#f6efe5] backdrop-blur-md">
               {item.specs.ordersCount} ordered
             </span>
           </div>
 
-          {/* Top-right 3D Spin & Close buttons */}
-          <div className="absolute right-5 top-5 z-20 flex items-center gap-2">
-            {!prefersReducedMotion && (
+          {/* Top-right Close button */}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close dish details"
+            className="absolute right-4 top-4 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/50 text-[#f6efe5] backdrop-blur-md transition hover:border-[#ebd094] hover:bg-[#3a151b] sm:right-5 sm:top-5"
+          >
+            <X weight="bold" className="h-4 w-4" />
+          </button>
+
+          {/* Bottom video controls & label */}
+          <div className="absolute inset-x-0 bottom-0 z-10 flex items-center justify-between px-4 pb-4 sm:px-5">
+            <span className="rounded-full border border-white/15 bg-black/45 px-3 py-1 text-[10.5px] font-medium tracking-[0.12em] text-[#ebd094] uppercase backdrop-blur-md">
+              {videoInfo.isDedicated ? "Dish Video" : "Kitchen Video Preview"}
+            </span>
+
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setSpinCount((c) => c + 1)}
-                title="Rotate 3D view"
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#d2ad68]/40 bg-[#1a0d0f]/75 px-3 text-[11px] font-medium text-[#ebd094] backdrop-blur-md transition hover:border-[#ebd094] hover:bg-[#3a151b]"
+                onClick={togglePlay}
+                aria-label={isPlaying ? "Pause video" : "Play video"}
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/55 text-[#f6efe5] backdrop-blur-md transition hover:border-[#ebd094] hover:text-[#ebd094]"
               >
-                <Cube weight="duotone" className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Spin 3D</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close dish preview"
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/45 text-[#f6efe5] backdrop-blur-md transition hover:border-[#ebd094] hover:bg-[#3a151b]"
-            >
-              <X weight="bold" className="h-4 w-4" />
-            </button>
-          </div>
-
-          {/* Giant layered backdrop typography running behind the 3D food */}
-          <motion.div
-            aria-hidden="true"
-            initial={prefersReducedMotion ? { opacity: 0.25 } : { opacity: 0, scale: 0.92 }}
-            animate={{ opacity: 0.28, scale: 1 }}
-            transition={{ duration: 0.65, ease: EASE_OUT }}
-            className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 select-none text-center font-sans text-[5rem] font-extrabold leading-none tracking-[0.04em] text-[#fdf3e4] uppercase sm:text-[8.2rem] md:text-[10rem]"
-          >
-            {item.displayWord}
-          </motion.div>
-
-          {/* Subtle warm radial rim halo behind the floating dish */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute h-[260px] w-[260px] rounded-full sm:h-[320px] sm:w-[320px]"
-            style={{
-              background:
-                "radial-gradient(circle, rgba(235,208,148,0.28) 0%, rgba(147,34,50,0.12) 48%, transparent 72%)",
-              filter: "blur(18px)",
-            }}
-          />
-
-          {/* Annotated glowing callout pins (matching BURGY reference leader lines) */}
-          {item.callouts.map((callout, idx) => {
-            const isLeft = callout.side === "left";
-            return (
-              <motion.div
-                key={callout.label}
-                initial={
-                  prefersReducedMotion
-                    ? { opacity: 1 }
-                    : { opacity: 0, x: isLeft ? -22 : 22 }
-                }
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.5, delay: 0.22 + idx * 0.12, ease: EASE_OUT }}
-                style={{ top: `${callout.topPercent}%` }}
-                className={`pointer-events-none absolute z-20 hidden items-center gap-2.5 md:flex ${
-                  isLeft ? "left-6 lg:left-9" : "right-6 flex-row-reverse lg:right-9"
-                }`}
-              >
-                <div className={isLeft ? "text-left" : "text-right"}>
-                  <p className="text-xs font-semibold tracking-[0.04em] text-[#fdf6ea]">
-                    {callout.label}
-                  </p>
-                  <p className="text-[10.5px] text-[#ebd094]/85">{callout.detail}</p>
-                </div>
-                <span className="h-[1px] w-12 bg-gradient-to-r from-[#ebd094]/80 to-[#ebd094]/30 lg:w-20" />
-                <span className="relative flex h-3.5 w-3.5 items-center justify-center rounded-full border border-[#ebd094] bg-white/15">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#ebd094]" />
-                  {!prefersReducedMotion && (
-                    <motion.span
-                      animate={{ scale: [1, 2.2], opacity: [0.65, 0] }}
-                      transition={{ duration: 2, repeat: Infinity, delay: idx * 0.4 }}
-                      className="absolute inset-0 rounded-full border border-[#ebd094]"
-                    />
-                  )}
-                </span>
-              </motion.div>
-            );
-          })}
-
-          {/* Interactive 3D perspective floating food centerpiece */}
-          <div
-            className="relative z-10 flex flex-col items-center"
-            style={{ perspective: "1200px" }}
-          >
-            <motion.div
-              animate={
-                prefersReducedMotion
-                  ? undefined
-                  : {
-                      y: [0, -10, 0],
-                      rotateZ: [0, 0.8, 0, -0.8, 0],
-                    }
-              }
-              transition={
-                prefersReducedMotion
-                  ? undefined
-                  : { duration: 4.8, repeat: Infinity, ease: "easeInOut" }
-              }
-              style={
-                prefersReducedMotion
-                  ? undefined
-                  : { rotateX, rotateY, transformStyle: "preserve-3d" }
-              }
-              className="relative"
-            >
-              <motion.div
-                animate={{ rotateY: spinCount * 360 }}
-                transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
-                className="relative h-[205px] w-[205px] overflow-hidden rounded-full border-[3px] border-[#ebd094]/65 shadow-[0_28px_55px_-12px_rgba(0,0,0,0.8),0_0_32px_rgba(235,208,148,0.22)] sm:h-[250px] sm:w-[250px]"
-              >
-                <Image
-                  src={item.image}
-                  alt={item.name}
-                  fill
-                  priority
-                  sizes="250px"
-                  className="scale-[1.06] object-cover"
-                />
-
-                {/* Dynamic moving specular light sheen */}
-                {!prefersReducedMotion && (
-                  <motion.div
-                    aria-hidden="true"
-                    style={{ background: sheenBackground }}
-                    className="pointer-events-none absolute inset-0 mix-blend-screen"
-                  />
+                {isPlaying ? (
+                  <Pause weight="fill" className="h-3.5 w-3.5" />
+                ) : (
+                  <Play weight="fill" className="h-3.5 w-3.5" />
                 )}
-
-                {/* Subtle glass rim highlight */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-full ring-1 ring-inset ring-white/25"
-                />
-              </motion.div>
-            </motion.div>
-
-            {/* Pulsing grounded floor shadow beneath the levitating dish */}
-            <motion.div
-              aria-hidden="true"
-              animate={
-                prefersReducedMotion
-                  ? undefined
-                  : { scaleX: [1, 0.84, 1], opacity: [0.65, 0.38, 0.65] }
-              }
-              transition={
-                prefersReducedMotion
-                  ? undefined
-                  : { duration: 4.8, repeat: Infinity, ease: "easeInOut" }
-              }
-              className="mt-4 h-4 w-44 rounded-full bg-black/70 blur-lg sm:w-52"
-            />
+              </button>
+              <button
+                type="button"
+                onClick={toggleMute}
+                aria-label={isMuted ? "Unmute video" : "Mute video"}
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/55 text-[#f6efe5] backdrop-blur-md transition hover:border-[#ebd094] hover:text-[#ebd094]"
+              >
+                {isMuted ? (
+                  <SpeakerSlash weight="fill" className="h-3.5 w-3.5" />
+                ) : (
+                  <SpeakerHigh weight="fill" className="h-3.5 w-3.5" />
+                )}
+              </button>
+            </div>
           </div>
-
-          <p className="relative z-10 mt-1 text-[10.5px] tracking-[0.2em] text-[#ebd094]/75 uppercase">
-            Move cursor to tilt · 3D dish view
-          </p>
         </div>
 
         {/* =======================================================
@@ -517,7 +435,7 @@ export function DishDetail3DModal({
     <AnimatePresence>
       {item && (
         <motion.div
-          key="dish-3d-backdrop"
+          key="dish-video-backdrop"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -525,7 +443,7 @@ export function DishDetail3DModal({
           onClick={onClose}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-md sm:p-5"
         >
-          <DishDetail3DContent
+          <DishDetailVideoContent
             key={item.id}
             item={item}
             onClose={onClose}
