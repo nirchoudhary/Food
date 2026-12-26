@@ -37,23 +37,8 @@ export function StoryNav() {
         {/* Brand Identity */}
         <a
           href="#hero"
-          className="group flex items-center gap-3 focus:outline-none"
+          className="group flex items-center focus:outline-none"
         >
-          <span
-            className={`flex h-8 w-8 items-center justify-center rounded-full border transition ${
-              useDarkChrome
-                ? "border-[#d2ad68]/45 bg-[#120d0b]/70 group-hover:border-[#d2ad68]"
-                : "border-[#9a6c24]/45 bg-[#f2ece3] group-hover:border-[#9a6c24]"
-            }`}
-          >
-            <span className="relative block h-3 w-3 rounded-full bg-gradient-to-tr from-[#9b6a2c] via-[#d2ad68] to-[#f8e7b0]">
-              <span
-                className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full ${
-                  useDarkChrome ? "bg-[#120d0b]" : "bg-[#f2ece3]"
-                }`}
-              />
-            </span>
-          </span>
           <span className="font-serif text-xl tracking-[0.26em] uppercase sm:text-2xl">
             TAJ
           </span>

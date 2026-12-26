@@ -153,12 +153,6 @@ export function CinematicIntro({
           exiting ? "-translate-y-10 scale-[0.97] opacity-0" : "translate-y-0 scale-100 opacity-100"
         }`}
       >
-        <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-full border border-[#d2ad68]/45 bg-[#120d0b]/55 backdrop-blur-sm">
-          <span className="relative block h-4 w-4 rounded-full bg-gradient-to-tr from-[#9b6a2c] via-[#d2ad68] to-[#f8e7b0]">
-            <span className="absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full bg-[#120d0b]" />
-          </span>
-        </div>
-
         <h2
           className="font-serif font-normal tracking-[0.28em] text-[#f6efe5] uppercase"
           style={{ fontSize: "clamp(2.5rem, 6vw, 4.75rem)" }}

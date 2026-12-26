@@ -45,13 +45,8 @@ export function BrandHeader({
         <Link
           href="/"
           onClick={onOpenWelcome}
-          className="group flex items-center gap-3 focus:outline-none"
+          className="group flex items-center focus:outline-none"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-icon)] shadow-[0_0_18px_rgba(210,173,104,0.16)] group-hover:border-[var(--accent-gold)]">
-            <span className="relative block h-3.5 w-3.5 rounded-full bg-gradient-to-tr from-[#9b6a2c] via-[#d2ad68] to-[#f8e7b0]">
-              <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-[var(--surface-icon)]" />
-            </span>
-          </span>
           <span className="font-sans text-[1.35rem] font-semibold tracking-[0.01em] text-[var(--text-primary)] sm:text-[1.5rem]">
             {RESTAURANT_INFO.name}
           </span>
