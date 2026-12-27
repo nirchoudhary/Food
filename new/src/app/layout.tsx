@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Playfair_Display, Poppins } from "next/font/google";
+import { Suspense } from "react";
 import { MotionProvider } from "@/components/motion/MotionProvider";
+import { YourShafeChat } from "@/components/chat/YourShafeChat";
 import { OrderProvider } from "@/context/OrderContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import "./globals.css";
@@ -39,7 +41,12 @@ export default function RootLayout({
       <body className="min-h-full bg-[#090706] text-[#f4ece0] font-sans antialiased">
         <MotionProvider>
           <ThemeProvider>
-            <OrderProvider>{children}</OrderProvider>
+            <OrderProvider>
+              {children}
+              <Suspense fallback={null}>
+                <YourShafeChat />
+              </Suspense>
+            </OrderProvider>
           </ThemeProvider>
         </MotionProvider>
       </body>
